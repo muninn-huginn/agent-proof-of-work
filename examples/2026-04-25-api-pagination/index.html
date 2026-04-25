@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Proof of Work — Cursor pagination on /items</title>
+<style>
+  :root { --fg: #1a1a1a; --muted: #666; --bg: #fafafa; --card: #fff; --border: #e5e5e5; --accent: #2563eb; --good: #16a34a; --bad: #dc2626; --add: #dcfce7; --del: #fee2e2; }
+  * { box-sizing: border-box; }
+  body { font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; color: var(--fg); background: var(--bg); margin: 0; padding: 40px 20px; }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  header { border-bottom: 1px solid var(--border); padding-bottom: 24px; margin-bottom: 32px; }
+  .tag { display: inline-block; font-size: 12px; padding: 3px 8px; border-radius: 4px; background: #fce7f3; color: #9d174d; font-weight: 500; letter-spacing: .02em; }
+  h1 { font-size: 28px; margin: 12px 0 6px; }
+  .meta { color: var(--muted); font-size: 13px; }
+  h2 { font-size: 18px; margin: 40px 0 12px; padding-top: 8px; border-top: 1px solid var(--border); }
+  h2:first-of-type { border-top: 0; padding-top: 0; }
+  h3 { font-size: 15px; margin: 24px 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+  p { margin: 8px 0; }
+  code, pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; }
+  code { background: #f1f1f1; padding: 1px 5px; border-radius: 3px; }
+  pre { background: #0d1117; color: #e6edf3; padding: 14px 16px; border-radius: 6px; overflow-x: auto; }
+  pre code { background: transparent; padding: 0; color: inherit; }
+  .req { background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px; margin: 10px 0; }
+  .req .verb { font-weight: 700; color: var(--accent); margin-right: 8px; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 14px; }
+  th { background: #f5f5f5; font-weight: 600; }
+  .pass { color: var(--good); font-weight: 600; }
+  .diff-add { background: var(--add); display: block; padding: 1px 4px; border-radius: 2px; }
+  .diff-del { background: var(--del); display: block; padding: 1px 4px; border-radius: 2px; text-decoration: line-through; opacity: .7; }
+  .pillar { background: #f0f9ff; border-left: 3px solid var(--accent); padding: 12px 16px; margin: 12px 0; border-radius: 0 4px 4px 0; }
+  .mermaid-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 16px; }
+  ul { margin: 8px 0; padding-left: 22px; }
+  li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <span class="tag">API CHANGE</span>
+  <h1>Cursor pagination on <code>/items</code></h1>
+  <div class="meta">2026-04-25 · feat/cursor-pagination · commits <code>b71e2..d44a8</code></div>
+</header>
+
+<h2>1. What was asked</h2>
+<p>Replace offset-based pagination on <code>GET /items</code> with cursor-based pagination. Old endpoint must continue to work for one release cycle.</p>
+
+<h2>2. What was done</h2>
+<ul>
+  <li>Added <code>cursor</code> query param to <code>GET /items</code>; deprecated <code>offset</code> with response header <code>Deprecation: true</code></li>
+  <li>Cursor is opaque base64-encoded <code>{ id, created_at }</code></li>
+  <li>Added DB index on <code>(created_at DESC, id DESC)</code> for stable ordering</li>
+  <li>Updated OpenAPI spec; regenerated client SDKs</li>
+</ul>
+
+<h2>3. Evidence</h2>
+
+<h3>Request flow</h3>
+<div class="mermaid-wrap">
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  participant C as Client
+  participant API as API server
+  participant DB as Postgres
+  C->>API: GET /items?limit=20
+  API->>DB: SELECT * FROM items ORDER BY created_at DESC, id DESC LIMIT 21
+  DB-->>API: 21 rows
+  API-->>C: { items: [...20], next_cursor: "eyJpZCI6MTIz..." }
+  C->>API: GET /items?cursor=eyJpZCI6MTIz...&limit=20
+  API->>DB: SELECT * FROM items WHERE (created_at, id) &lt; ($1, $2) ORDER BY ... LIMIT 21
+  DB-->>API: 18 rows (end reached)
+  API-->>C: { items: [...18], next_cursor: null }
+</pre>
+</div>
+
+<h3>Sample requests</h3>
+<div class="req">
+  <div><span class="verb">GET</span><code>/items?limit=3</code></div>
+</div>
+<pre><code>HTTP/1.1 200 OK
+Content-Type: application/json
+
+{
+  "items": [
+    { "id": 1042, "name": "Widget A", "created_at": "2026-04-24T18:31:00Z" },
+    { "id": 1041, "name": "Widget B", "created_at": "2026-04-24T18:29:14Z" },
+    { "id": 1040, "name": "Widget C", "created_at": "2026-04-24T18:27:02Z" }
+  ],
+  "next_cursor": "eyJpZCI6MTA0MCwiY3JlYXRlZF9hdCI6IjIwMjYtMDQtMjRUMTg6Mjc6MDJaIn0="
+}</code></pre>
+
+<div class="req">
+  <div><span class="verb">GET</span><code>/items?cursor=eyJpZCI6MTA0MCwiY3JlYXRlZF9hdCI6IjIwMjYtMDQtMjRUMTg6Mjc6MDJaIn0=&amp;limit=3</code></div>
+</div>
+<pre><code>HTTP/1.1 200 OK
+Content-Type: application/json
+
+{
+  "items": [
+    { "id": 1039, "name": "Widget D", "created_at": "2026-04-24T18:24:55Z" },
+    { "id": 1038, "name": "Widget E", "created_at": "2026-04-24T18:22:11Z" },
+    { "id": 1037, "name": "Widget F", "created_at": "2026-04-24T18:20:00Z" }
+  ],
+  "next_cursor": "eyJpZCI6MTAzNywiY3JlYXRlZF9hdCI6IjIwMjYtMDQtMjRUMTg6MjA6MDBaIn0="
+}</code></pre>
+
+<div class="req">
+  <div><span class="verb">GET</span><code>/items?offset=0&amp;limit=3</code> <span style="color: var(--muted); font-size: 12px;">(deprecated, still works)</span></div>
+</div>
+<pre><code>HTTP/1.1 200 OK
+Content-Type: application/json
+Deprecation: true
+Sunset: Fri, 12 Jun 2026 00:00:00 GMT
+Link: &lt;https://docs.example.com/api/pagination&gt;; rel="deprecation"
+
+{ "items": [ ... ], "total": 1042 }</code></pre>
+
+<h3>OpenAPI diff</h3>
+<pre><code>  paths:
+    /items:
+      get:
+        parameters:
+<span class="diff-add">+         - name: cursor</span>
+<span class="diff-add">+           in: query</span>
+<span class="diff-add">+           schema: { type: string }</span>
+          - name: limit
+            in: query
+            schema: { type: integer, default: 20, maximum: 100 }
+          - name: offset
+            in: query
+<span class="diff-add">+           deprecated: true</span>
+            schema: { type: integer }</code></pre>
+
+<h3>Test output</h3>
+<pre><code>PASS  api/items.cursor.test.ts
+  GET /items
+    ✓ returns next_cursor when more results exist (42ms)
+    ✓ returns next_cursor: null on last page (28ms)
+    ✓ stable ordering across pages with concurrent inserts (61ms)
+    ✓ rejects malformed cursor with 400 (11ms)
+    ✓ legacy offset pagination still works with Deprecation header (19ms)
+    ✓ limit caps at 100 (8ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       6 passed, 6 total
+Time:        2.41 s</code></pre>
+
+<h2>4. How to verify yourself</h2>
+<div class="pillar">
+  <pre style="background: transparent; color: var(--fg); padding: 0;"><code>git checkout feat/cursor-pagination
+npm install
+npm run db:migrate
+npm test -- items.cursor
+
+# Smoke against local server
+npm run dev
+curl -s 'http://localhost:3000/items?limit=3' | jq
+# Take next_cursor, paste it back:
+curl -s 'http://localhost:3000/items?cursor=&lt;paste&gt;&limit=3' | jq</code></pre>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true, theme: 'neutral' });</script>
+
+</div>
+</body>
+</html>

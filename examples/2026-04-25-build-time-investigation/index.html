@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Proof of Work — Build time investigation</title>
+<style>
+  :root { --fg: #1a1a1a; --muted: #666; --bg: #fafafa; --card: #fff; --border: #e5e5e5; --accent: #2563eb; --good: #16a34a; --warn: #d97706; --bad: #dc2626; }
+  * { box-sizing: border-box; }
+  body { font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; color: var(--fg); background: var(--bg); margin: 0; padding: 40px 20px; }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  header { border-bottom: 1px solid var(--border); padding-bottom: 24px; margin-bottom: 32px; }
+  .tag { display: inline-block; font-size: 12px; padding: 3px 8px; border-radius: 4px; background: #fef3c7; color: #92400e; font-weight: 500; letter-spacing: .02em; }
+  h1 { font-size: 28px; margin: 12px 0 6px; }
+  .meta { color: var(--muted); font-size: 13px; }
+  h2 { font-size: 18px; margin: 40px 0 12px; padding-top: 8px; border-top: 1px solid var(--border); }
+  h2:first-of-type { border-top: 0; padding-top: 0; }
+  h3 { font-size: 15px; margin: 24px 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+  p { margin: 8px 0; }
+  code, pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; }
+  code { background: #f1f1f1; padding: 1px 5px; border-radius: 3px; }
+  pre { background: #0d1117; color: #e6edf3; padding: 14px 16px; border-radius: 6px; overflow-x: auto; }
+  pre code { background: transparent; padding: 0; color: inherit; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; background: var(--card); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 14px; }
+  th { background: #f5f5f5; font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  .bar-chart { display: flex; flex-direction: column; gap: 8px; padding: 16px; background: var(--card); border: 1px solid var(--border); border-radius: 6px; }
+  .bar-row { display: grid; grid-template-columns: 160px 1fr 90px; align-items: center; gap: 12px; font-size: 13px; }
+  .bar-row .label { font-family: ui-monospace, monospace; color: var(--muted); }
+  .bar-row .bar { height: 18px; background: var(--accent); border-radius: 3px; }
+  .bar-row .bar.warn { background: var(--warn); }
+  .bar-row .bar.bad { background: var(--bad); }
+  .bar-row .val { font-family: ui-monospace, monospace; text-align: right; font-weight: 600; }
+  .pillar { background: #f0f9ff; border-left: 3px solid var(--accent); padding: 12px 16px; margin: 12px 0; border-radius: 0 4px 4px 0; }
+  .recommend { background: #f0fdf4; border: 2px solid var(--good); border-radius: 8px; padding: 16px 20px; margin: 16px 0; }
+  .recommend h3 { color: var(--good); margin-top: 0; }
+  ul { margin: 8px 0; padding-left: 22px; }
+  li { margin: 4px 0; }
+  .good { color: var(--good); }
+  .warn { color: var(--warn); }
+  .bad { color: var(--bad); }
+  .badge-good { background: #dcfce7; color: #166534; padding: 2px 6px; border-radius: 3px; font-size: 12px; font-weight: 600; }
+  .badge-warn { background: #fef3c7; color: #92400e; padding: 2px 6px; border-radius: 3px; font-size: 12px; font-weight: 600; }
+  .badge-bad { background: #fee2e2; color: #991b1b; padding: 2px 6px; border-radius: 3px; font-size: 12px; font-weight: 600; }
+  .source { font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <span class="tag">RESEARCH</span>
+  <h1>Why is the build taking 4 minutes?</h1>
+  <div class="meta">2026-04-25 · investigation only · no code change</div>
+</header>
+
+<h2>1. What was asked</h2>
+<p>The CI build has crept from ~90s to ~240s over the last quarter. Find out where the time is going and recommend a fix.</p>
+
+<h2>2. What was done</h2>
+<ul>
+  <li>Profiled the production build locally with <code>--profile</code> across 5 runs (cold cache, warm cache averaged separately)</li>
+  <li>Pulled CI build timings from the last 60 days</li>
+  <li>Reviewed three plausible remediation paths and benchmarked each</li>
+  <li>Produced a recommendation with expected impact</li>
+</ul>
+
+<h2>3. Evidence</h2>
+
+<h3>Where time is spent (warm-cache local build, average of 5)</h3>
+<div class="bar-chart">
+  <div class="bar-row"><span class="label">type-check (tsc)</span><div class="bar bad" style="width: 78%"></div><span class="val">112 s</span></div>
+  <div class="bar-row"><span class="label">bundle (rollup)</span><div class="bar warn" style="width: 52%"></div><span class="val">76 s</span></div>
+  <div class="bar-row"><span class="label">image optimize</span><div class="bar" style="width: 22%"></div><span class="val">31 s</span></div>
+  <div class="bar-row"><span class="label">test (jest)</span><div class="bar" style="width: 14%"></div><span class="val">19 s</span></div>
+  <div class="bar-row"><span class="label">lint (eslint)</span><div class="bar" style="width: 4%"></div><span class="val">6 s</span></div>
+  <div class="bar-row"><span class="label">other</span><div class="bar" style="width: 1%"></div><span class="val">2 s</span></div>
+</div>
+<p class="source">Source: <code>npm run build -- --profile</code>, 5 runs, MacBook Pro M2, warm <code>node_modules</code>.</p>
+
+<h3>Findings</h3>
+<ul>
+  <li><strong>Type-checking dominates.</strong> <code>tsc</code> in <code>--noEmit</code> mode takes 112 s — 47% of total. The TS project graph has 14 referenced projects with overlapping <code>include</code> globs.</li>
+  <li><strong>Rollup is re-bundling vendor chunks every run.</strong> No persistent cache configured; the same 38 MB of <code>node_modules/*</code> is re-parsed each build.</li>
+  <li><strong>Image optimization is unconditionally re-running</strong> on all 240 images, even unchanged ones.</li>
+  <li>Tests, lint, and other steps are well within budget. Don't optimize them.</li>
+</ul>
+
+<h3>Options considered</h3>
+<table>
+  <thead>
+    <tr><th>Option</th><th>Estimated savings</th><th>Effort</th><th>Risk</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>A.</strong> Enable Rollup persistent cache + content-hashed image cache</td>
+      <td><span class="badge-good">~95 s</span> (image: 28 s, bundle: 67 s)</td>
+      <td>Low (config-only)</td>
+      <td>Low (cache invalidation well-understood)</td>
+    </tr>
+    <tr>
+      <td><strong>B.</strong> Switch <code>tsc</code> to incremental project references with <code>--build</code></td>
+      <td><span class="badge-warn">~70 s</span> (warm runs only)</td>
+      <td>Medium (refactor <code>tsconfig.json</code>s)</td>
+      <td>Medium (project-reference foot-guns)</td>
+    </tr>
+    <tr>
+      <td><strong>C.</strong> Replace <code>tsc</code> with <code>swc-typescript</code> for type-checking</td>
+      <td><span class="badge-good">~95 s</span></td>
+      <td>High (toolchain swap)</td>
+      <td><span class="bad">High</span> — <code>swc-typescript</code> is alpha; we'd lose type-aware lint rules</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Benchmarks</h3>
+<pre><code>Option A — Rollup cache + image cache
+  Cold: 238s → 230s   (no improvement, expected)
+  Warm: 246s → 151s   (-95s, -38%)
+
+Option B — tsc --build incremental
+  Cold: 238s → 235s
+  Warm: 246s → 176s   (-70s, -28%)
+
+Option C — swc-typescript
+  Cold: 238s → 142s
+  Warm: 246s → 138s   (-108s, -44%)
+  Caveat: 3 type errors that tsc catches went undetected</code></pre>
+
+<div class="recommend">
+  <h3>Recommendation: Option A</h3>
+  <p>Ship Option A this week. ~95 s warm-cache savings, low risk, no toolchain change. Also fixes the unconditional image re-optimization that has been wasting CI minutes since November.</p>
+  <p>Revisit Option B in Q3 if warm-cache build time drifts back above 180 s.</p>
+  <p>Reject Option C — the <code>swc-typescript</code> miss on three real type errors during benchmarking is disqualifying for now. Re-evaluate when it ships 1.0.</p>
+</div>
+
+<h3>Sources</h3>
+<ul class="source">
+  <li>Rollup caching docs: <code>https://rollupjs.org/configuration-options/#cache</code></li>
+  <li><code>tsc --build</code> reference: <code>https://www.typescriptlang.org/docs/handbook/project-references.html</code></li>
+  <li>Internal CI metrics: <code>https://ci.example.com/projects/web/insights?range=60d</code></li>
+</ul>
+
+<h2>4. How to verify yourself</h2>
+<div class="pillar">
+  <pre style="background: transparent; color: var(--fg); padding: 0;"><code># Reproduce the profile
+git checkout main
+npm install
+npm run build -- --profile  # repeat 5x, record total
+
+# Inspect the breakdown
+cat .build-profile.json | jq '.steps[] | { name, duration_ms }'
+
+# Try Option A locally (config branch)
+git checkout investigate/build-cache
+npm run build  # cold
+npm run build  # warm — should be ~150s</code></pre>
+</div>
+
+</div>
+</body>
+</html>

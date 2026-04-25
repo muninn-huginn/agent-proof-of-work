@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Proof of Work — Dark mode toggle</title>
+<style>
+  :root { --fg: #1a1a1a; --muted: #666; --bg: #fafafa; --card: #fff; --border: #e5e5e5; --accent: #2563eb; --good: #16a34a; --bad: #dc2626; }
+  * { box-sizing: border-box; }
+  body { font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; color: var(--fg); background: var(--bg); margin: 0; padding: 40px 20px; }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  header { border-bottom: 1px solid var(--border); padding-bottom: 24px; margin-bottom: 32px; }
+  .tag { display: inline-block; font-size: 12px; padding: 3px 8px; border-radius: 4px; background: #e0e7ff; color: #3730a3; font-weight: 500; letter-spacing: .02em; }
+  h1 { font-size: 28px; margin: 12px 0 6px; }
+  .meta { color: var(--muted); font-size: 13px; }
+  h2 { font-size: 18px; margin: 40px 0 12px; padding-top: 8px; border-top: 1px solid var(--border); }
+  h2:first-of-type { border-top: 0; padding-top: 0; }
+  h3 { font-size: 15px; margin: 24px 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+  p { margin: 8px 0; }
+  code, pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; }
+  code { background: #f1f1f1; padding: 1px 5px; border-radius: 3px; }
+  pre { background: #0d1117; color: #e6edf3; padding: 14px 16px; border-radius: 6px; overflow-x: auto; }
+  pre code { background: transparent; padding: 0; color: inherit; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin: 16px 0; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .mock { border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .mock-label { background: #f5f5f5; font-size: 12px; padding: 6px 10px; color: var(--muted); border-bottom: 1px solid var(--border); }
+  .mock-body { padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 14px; }
+  th { background: #f5f5f5; font-weight: 600; }
+  .pass { color: var(--good); font-weight: 600; }
+  .fail { color: var(--bad); font-weight: 600; }
+  .annot { position: relative; }
+  .annot-pin { position: absolute; background: var(--accent); color: white; border-radius: 50%; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
+  ul { margin: 8px 0; padding-left: 22px; }
+  li { margin: 4px 0; }
+  .pillar { background: #f0f9ff; border-left: 3px solid var(--accent); padding: 12px 16px; margin: 12px 0; border-radius: 0 4px 4px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <span class="tag">UI CHANGE</span>
+  <h1>Dark mode toggle</h1>
+  <div class="meta">2026-04-25 · feat/dark-mode · commit <code>a3f9c12</code></div>
+</header>
+
+<h2>1. What was asked</h2>
+<p>Add a dark mode toggle in the app header that persists across page loads.</p>
+
+<h2>2. What was done</h2>
+<ul>
+  <li>Added <code>ThemeToggle</code> component to <code>AppHeader</code></li>
+  <li>Theme stored in <code>localStorage</code> under <code>app.theme</code>; falls back to <code>prefers-color-scheme</code></li>
+  <li>CSS variables redefined for dark theme in <code>:root[data-theme="dark"]</code></li>
+  <li>Smooth color transition on toggle (200ms)</li>
+</ul>
+
+<h2>3. Evidence</h2>
+
+<h3>Before / after</h3>
+<div class="grid">
+  <div class="mock">
+    <div class="mock-label">Before — light only</div>
+    <div class="mock-body annot">
+      <svg viewBox="0 0 400 240" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%">
+        <rect width="400" height="240" fill="#ffffff"/>
+        <rect x="0" y="0" width="400" height="44" fill="#f5f5f5" stroke="#e5e5e5"/>
+        <text x="16" y="28" font-family="system-ui" font-size="14" font-weight="600" fill="#1a1a1a">Acme App</text>
+        <circle cx="368" cy="22" r="10" fill="#e5e5e5"/>
+        <rect x="20" y="68" width="360" height="60" rx="6" fill="#fafafa" stroke="#e5e5e5"/>
+        <rect x="32" y="80" width="120" height="10" rx="2" fill="#1a1a1a"/>
+        <rect x="32" y="100" width="200" height="8" rx="2" fill="#999"/>
+        <rect x="20" y="142" width="360" height="60" rx="6" fill="#fafafa" stroke="#e5e5e5"/>
+        <rect x="32" y="154" width="140" height="10" rx="2" fill="#1a1a1a"/>
+        <rect x="32" y="174" width="180" height="8" rx="2" fill="#999"/>
+      </svg>
+    </div>
+  </div>
+  <div class="mock">
+    <div class="mock-label">After — dark mode active</div>
+    <div class="mock-body annot">
+      <svg viewBox="0 0 400 240" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%">
+        <rect width="400" height="240" fill="#0f172a"/>
+        <rect x="0" y="0" width="400" height="44" fill="#1e293b" stroke="#334155"/>
+        <text x="16" y="28" font-family="system-ui" font-size="14" font-weight="600" fill="#e2e8f0">Acme App</text>
+        <circle cx="368" cy="22" r="10" fill="#facc15"/>
+        <text x="364" y="26" font-family="system-ui" font-size="11" fill="#0f172a">☀</text>
+        <rect x="20" y="68" width="360" height="60" rx="6" fill="#1e293b" stroke="#334155"/>
+        <rect x="32" y="80" width="120" height="10" rx="2" fill="#e2e8f0"/>
+        <rect x="32" y="100" width="200" height="8" rx="2" fill="#64748b"/>
+        <rect x="20" y="142" width="360" height="60" rx="6" fill="#1e293b" stroke="#334155"/>
+        <rect x="32" y="154" width="140" height="10" rx="2" fill="#e2e8f0"/>
+        <rect x="32" y="174" width="180" height="8" rx="2" fill="#64748b"/>
+      </svg>
+      <div class="annot-pin" style="top: 12px; right: 26px;">1</div>
+    </div>
+  </div>
+</div>
+<p style="font-size: 13px; color: var(--muted); margin-top: 8px;"><strong>1</strong> — toggle button replaces idle circle in header; sun icon when dark is active.</p>
+
+<h3>Component structure</h3>
+<div class="card">
+  <pre><code>AppHeader
+└── ThemeToggle      ← new
+    ├── useTheme()   ← new hook (reads/writes localStorage, mutates data-theme)
+    └── &lt;button aria-label="Toggle theme"&gt;</code></pre>
+</div>
+
+<h3>Manual QA log</h3>
+<table>
+  <thead><tr><th>Scenario</th><th>Expected</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td>Click toggle → dark</td><td>Theme switches, persists in localStorage</td><td class="pass">✓ pass</td></tr>
+    <tr><td>Reload page</td><td>Dark mode persists</td><td class="pass">✓ pass</td></tr>
+    <tr><td>Clear localStorage, system = dark</td><td>App opens in dark</td><td class="pass">✓ pass</td></tr>
+    <tr><td>Clear localStorage, system = light</td><td>App opens in light</td><td class="pass">✓ pass</td></tr>
+    <tr><td>Toggle 10× rapidly</td><td>No flicker, no console errors</td><td class="pass">✓ pass</td></tr>
+    <tr><td>Keyboard: Tab to toggle, Space</td><td>Toggles theme</td><td class="pass">✓ pass</td></tr>
+  </tbody>
+</table>
+
+<h3>Test output</h3>
+<pre><code> PASS  src/components/ThemeToggle.test.tsx
+  ThemeToggle
+    ✓ renders button with aria-label (12 ms)
+    ✓ toggles data-theme attribute on click (8 ms)
+    ✓ persists choice to localStorage (6 ms)
+    ✓ reads initial value from localStorage (5 ms)
+    ✓ falls back to prefers-color-scheme when no stored value (9 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       5 passed, 5 total
+Time:        0.84 s</code></pre>
+
+<h2>4. How to verify yourself</h2>
+<div class="pillar">
+  <pre style="background: transparent; color: var(--fg); padding: 0;"><code>git checkout feat/dark-mode
+npm install
+npm test -- ThemeToggle
+npm run dev
+# Open http://localhost:5173 → click sun/moon icon in header</code></pre>
+</div>
+
+</div>
+</body>
+</html>

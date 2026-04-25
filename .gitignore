@@ -1,0 +1,19 @@
+# Local proof-of-work artifacts (per the protocol — these are local, not commits)
+proof-of-work/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Env / secrets
+.env
+.env.local
+.env.*.local
+
+# Node (if anyone adds tooling later)
+node_modules/
