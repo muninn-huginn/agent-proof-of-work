@@ -21,17 +21,32 @@ For meaningful work, don't just say "done" — produce a self-contained HTML rep
 
 **Skip on:** typo, rename, single-line fix, config tweak, doc/comment-only change, trivial dependency bump.
 
+**Cumulative trigger — drift guard:**
+Each step in isolation may look small, but the sum is what counts. Fire on cumulative scope: if since the last POW (or session start) you have made **3+ commits, touched 5+ files, fixed more than one bug, or shipped any feature**, treat the session as POW-worthy in aggregate — even if no single step crossed the threshold on its own.
+
 **Force on/off (overrides heuristic):**
 - "proof this" / "POW this" / "with proof" → fire
 - "no proof" / "skip proof" → skip
 
-### Announce upfront — don't surprise
+### Announce upfront — and re-check mid-stream
 
 Before starting meaningful work, state the proof plan in chat:
 
 > "This is meaningful — I'll prove it with: [list of artifacts]. OK to proceed, or want to adjust?"
 
 Wait for OK (or proceed if I say "go" or similar). The proof plan is part of the work plan, not an afterthought.
+
+**Re-check at every natural pause.** After a milestone commit, before answering "what's next?", or whenever you notice the work has grown — pause and ask yourself: *"have I drifted past the threshold?"* If small steps have compounded into meaningful scope, **announce a consolidated proof plan now** and produce a single POW covering the session's work to date. Retrospective consolidation is the right move, not extra work — it is the protocol working as intended for sessions that grew incrementally.
+
+### Session-end check
+
+Before wrapping a session — when I say "thanks," "looks good," or you're about to end the turn on multi-step work — look back at the full session and total it up:
+
+- Commits made?
+- Files touched?
+- New features, integrations, or non-trivial bug fixes?
+
+If the session as a whole crosses the heuristic above, you owe one consolidated POW even if no individual step did. Do not end the session without it.
 
 ### Format — flexible per task
 

@@ -33,6 +33,12 @@ The protocol fires for **meaningful work** and is skipped for trivial work.
 - Documentation- or comment-only changes
 - Trivial dependency bumps
 
+### Cumulative scope (drift guard)
+
+The most common failure mode is **drift** — each individual step looks small, no single one crosses the threshold, and the agent reacts turn-by-turn without ever recognizing the cumulative shape of the session. The protocol must fire on aggregate as well as per-task.
+
+**Cumulative trigger:** if since the last POW (or session start) the agent has made **three or more commits, touched five or more files, fixed more than one bug, or shipped any feature**, the session as a whole is POW-worthy. The agent owes one consolidated POW covering the work to date — even if no individual step crossed a threshold on its own.
+
 ### Override phrases
 The user may force the protocol on or off:
 
@@ -41,13 +47,27 @@ The user may force the protocol on or off:
 
 Overrides take precedence over the heuristic.
 
-## 3. Announce upfront
+## 3. Announce upfront — and re-check mid-stream
 
 Before starting meaningful work, the agent states the proof plan in chat:
 
 > "This is meaningful — I'll prove it with: [list of artifacts]. OK to proceed, or want to adjust?"
 
 The proof plan is part of the work plan, not an afterthought. The agent waits for confirmation (or proceeds if the user signals "go" or similar). This prevents surprise artifacts and gives the user a chance to redirect.
+
+### Mid-stream re-check
+
+A single up-front decision is insufficient — agents reason turn-by-turn and routinely cross the threshold without noticing. The agent re-checks at every natural pause:
+
+- After a milestone commit
+- Before answering *"what's next?"*
+- Whenever the work has visibly grown beyond the original ask
+
+If small steps have compounded into meaningful scope, the agent **announces a consolidated proof plan immediately** and produces a single POW covering the session's work to date. Retrospective consolidation is a first-class path through the protocol, not a fallback for failure. Treating it as "extra work" is the rationalization that produces drift — and the spec explicitly rejects that framing.
+
+### Session-end check
+
+Before ending a session — when the user signals closure ("thanks," "looks good") or the agent is about to wrap a multi-step thread — the agent totals up the session: commits made, files touched, features shipped, non-trivial bug fixes. If the aggregate crosses the heuristic in §2, the agent owes one consolidated POW before ending the turn. The session-end check is non-optional.
 
 ## 4. Artifact location
 
@@ -121,6 +141,7 @@ The protocol fails when:
 - The format is rigidly applied — a UI feature with a curl-command section, a backend feature with screenshots of the IDE
 - The artifact is committed — pollutes the repo, blurs the line between source and evidence
 - The protocol fires on trivial work — readers learn to ignore the reports
+- **The agent drifts past the threshold turn-by-turn** — each step looked small in isolation, the proof plan was never announced, and the session ends without a POW despite cumulatively meaningful work. The drift guard in §2 and the mid-stream re-check in §3 exist specifically to prevent this. Producing a retrospective consolidated POW is the correct recovery — not a workaround.
 
 ## 10. Versioning
 
